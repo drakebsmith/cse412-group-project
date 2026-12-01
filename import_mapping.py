@@ -69,34 +69,40 @@ COLUMNS = {'circuits': ['circuitId',
 def import_csv_data(connection, data_dir=None):
     """Import all eight tables atomically after commit_schema(connection).
 
-    Requires an idle connection, autocommit disabled, and empty target tables.
-    Already populated/partially populated tables are rejected without changing
-    them. This is an initial-load function, not a general data synchronization.
+    Requires an idle connection with autocommit disabled. Returns an empty
+    dictionary if every target table already has data. Rejects a mix of empty
+    and populated tables without changing them.
     """
     if connection.autocommit or connection.get_transaction_status() != 0:
         raise ValueError("Use an idle connection with autocommit disabled")
     directory = Path(data_dir) if data_dir is not None else ROOT / "f1_data"
-    source_counts = {}
-    for table, header in COLUMNS.items():
-        with (directory / (table + ".csv")).open(newline="", encoding="utf-8-sig") as stream:
-            reader = csv.reader(stream)
-            if next(reader, None) != header:
-                raise ValueError(f"{table}.csv: unexpected CSV headers or column order")
-            count = 0
-            for line, row in enumerate(reader, 2):
-                if len(row) != len(header):
-                    raise ValueError(f"{table}.csv line {line}: unexpected number of columns")
-                count += 1
-            source_counts[table] = count
-
     with connection:
         with connection.cursor() as cursor:
             cursor.execute("SELECT pg_advisory_xact_lock(412, 43)")
             cursor.execute("SET LOCAL search_path TO public")
+            populated = []
             for table in COLUMNS:
                 cursor.execute(sql.SQL("SELECT EXISTS (SELECT 1 FROM {})").format(sql.Identifier(table)))
-                if cursor.fetchone()[0]:
-                    raise ValueError("Target tables already contain data. Skip this initial import or use a fresh database; no rows were changed.")
+                populated.append(cursor.fetchone()[0])
+            if all(populated):
+                print("F1 data already loaded. Skipping CSV import.")
+                return {}
+            if any(populated):
+                raise ValueError("Some F1 tables are empty and others contain data. Restore a complete dump or use an empty database.")
+
+            source_counts = {}
+            for table, header in COLUMNS.items():
+                with (directory / (table + ".csv")).open(newline="", encoding="utf-8-sig") as stream:
+                    reader = csv.reader(stream)
+                    if next(reader, None) != header:
+                        raise ValueError(f"{table}.csv: unexpected CSV headers or column order")
+                    count = 0
+                    for line, row in enumerate(reader, 2):
+                        if len(row) != len(header):
+                            raise ValueError(f"{table}.csv line {line}: unexpected number of columns")
+                        count += 1
+                    source_counts[table] = count
+
             for table, header in COLUMNS.items():
                 cursor.execute(sql.SQL("CREATE TEMP TABLE {} ({}) ON COMMIT DROP").format(
                     sql.Identifier("stage_" + table),
