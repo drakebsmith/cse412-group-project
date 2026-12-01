@@ -5,19 +5,20 @@ from database_interface import DatabaseInterface
 from agent_tools import AgentTools
 from google import genai
 from google.genai import types
+from rich.console import Console
+from rich.markdown import Markdown
 
 # Loads the .env variables
 load_dotenv()
 
 # Manages the agent and the entire program in general
 def main():
-    # connection = connect_server()
-
     interface = DatabaseInterface()
     connection = interface.connect_server()
     interface.commit_schema(connection)
     interface.insert_data(connection)
 
+    connection.set_session(readonly=True)
     tool = AgentTools(connection)
 
     personal_key = os.getenv("GEMINI_API_KEY")
@@ -35,6 +36,7 @@ def main():
         "call get_data_coverage() to verify which tables will have the information pertaining to the query, "
         "translate the question into a SQL query, and execute the query using execute_query(). "
         "Return the results in natural language to the user."
+        "Refuse anything unrelated to Formula 1 and the database. Respond with a request for a relevant question."
     )
  
 
@@ -52,19 +54,25 @@ def main():
     print("\nWelcome to the Gemini-assisted Formula 1 World Championships (1950-2024) database server! Ask away!")
     print("\nNote: enter \"exit\" to quit the program")
 
+    cli = Console()
+
     while True:
         try:
             user_input = input("\nYou > ").strip()
             if not user_input:
                 print("Error: empty input, please try again")
-            if user_input == "exit":
+            if user_input.lower() == "exit":
                 break
             response = agent.send_message(user_input)
-            print(f"\nGemini: {response.text}")
+
+            print()
+            cli.print(Markdown("Gemini > " + response.text))
 
         except Exception as user_input_error:
             print(f"Error: {user_input_error}")
-            sys.exit(1)
+            break
+
+    interface.disconnect_server(connection)
 
 if __name__ == "__main__":
     main()

@@ -95,7 +95,6 @@ class AgentTools:
         }
 
         try:
-            self.connection.set_session(readonly=True)
 
             with self.connection.cursor() as cursor:
 
@@ -217,8 +216,6 @@ class AgentTools:
                     "error" : "Only read-only SELECT queries are allowed."
                 }
 
-            self.connection.set_session(readonly = True)
-
             with self.connection.cursor() as cursor:
                 cursor.execute(sql_query)
 
@@ -234,6 +231,7 @@ class AgentTools:
                 results = cursor.fetchmany(50)
 
                 safe_results = json.loads(json.dumps(results, default=str))
+
                 return {
                     "columns": columns,
                     "rows": safe_results,

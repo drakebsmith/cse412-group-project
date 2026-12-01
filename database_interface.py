@@ -1,6 +1,7 @@
 import psycopg2
 import os
 import sys
+import time
 
 class DatabaseInterface:
 
@@ -20,6 +21,10 @@ class DatabaseInterface:
             print(f"Error: connection to PostgreSQL server could not be established due to {connection_error}")
             sys.exit(1) # Only utilize for errors that should terminate the program!
 
+    # Closes connection with local PostgreSQL server
+    def disconnect_server(self, connection):
+        connection.close()
+
     # Commits the dataset's schema to the database
     def commit_schema(self, connection):
         with connection.cursor() as cursor:
@@ -38,5 +43,7 @@ class DatabaseInterface:
         from import_mapping import import_csv_data
 
         counts = import_csv_data(connection)
-        print(f"Imported CSV rows: {counts}")
+        if counts:
+            print(f"\nImported CSV rows: {counts}")
+        time.sleep(2)
         return counts

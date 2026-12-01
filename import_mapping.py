@@ -85,7 +85,7 @@ def import_csv_data(connection, data_dir=None):
                 cursor.execute(sql.SQL("SELECT EXISTS (SELECT 1 FROM {})").format(sql.Identifier(table)))
                 populated.append(cursor.fetchone()[0])
             if all(populated):
-                print("F1 data already loaded. Skipping CSV import.")
+                print("\nF1 data already loaded. Skipping CSV import.")
                 return {}
             if any(populated):
                 raise ValueError("Some F1 tables are empty and others contain data. Restore a complete dump or use an empty database.")
