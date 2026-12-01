@@ -26,9 +26,8 @@ class AgentTools:
             "constructors": {"from": "constructors", "year_expr": None, "nullable_fields": ["nationality"]},
             "statuses":     {"from": "statuses", "year_expr": None, "nullable_fields": []},
         }
-
-    def get_database_schema(self) -> str:
-        field_descriptions = {
+        # Human-readable descriptions of each field, for schema documentation purposes.
+        self.field_descriptions = {
             # Circuits
             "circuits.circuitid": "Id",
             "circuits.circuitref": "Reference name of circuit",
@@ -93,6 +92,8 @@ class AgentTools:
             "lap_times.position": "Driver position on that lap",
             "lap_times.time": "Time"
         }
+
+    def get_database_schema(self) -> str:
 
         try:
 
@@ -165,10 +166,12 @@ class AgentTools:
         
                 if not columns:
                     return "No matching tables were found"
-
+                
+                # Builds the formatted schema description that will be sent to Gemini
                 schema_info = []
                 current_table = None
 
+                # Adds table and column information to the schema_info list, including primary and foreign key annotations
                 for table_name, column_name, data_type in columns:
                     if table_name != current_table:
                         schema_info.append(f"\nTable: {table_name}")
@@ -189,7 +192,7 @@ class AgentTools:
                             f"{foreign_table}({foreign_column})]"
                         )
 
-                    description = field_descriptions.get(
+                    description = self.field_descriptions.get(
                         f"{table_name}.{column_name}"
                     )
 
