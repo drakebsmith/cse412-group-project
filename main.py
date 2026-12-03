@@ -11,6 +11,24 @@ from rich.markdown import Markdown
 # Loads the .env variables
 load_dotenv()
 
+def agent_chat(agent, cli):
+    print("=========================================================================================")
+    while True:
+        try:
+            user_input = input("\nYou > ").strip()
+            if not user_input:
+                print("Error: empty input, please try again")
+            if user_input.lower() == "exit":
+                break
+            response = agent.send_message(user_input)
+        
+            print()
+            cli.print(Markdown("Gemini > " + response.text))
+        
+        except Exception as user_input_error:
+            print(f"Error: {user_input_error}")
+            break
+
 # Manages the agent and the entire program in general
 def main():
     interface = DatabaseInterface()
@@ -51,22 +69,30 @@ def main():
         )
     )
 
-    print("\nWelcome to the Gemini-assisted Formula 1 World Championships (1950-2024) database server! Ask away!")
-    print("\nNote: enter \"exit\" to quit the program")
+    menu = {
+        "options" : "\n\t\t\t\tPlease select an option\n\n\t\t\t\t\t1. Chat\n\n\t\t\t\t\t2. Help\n\n\t\t\t\t\t3. Exit",
+        "help" : "\n\tSelect the first option from the main menu to begin chatting with Gemini. \n\tAsk it questions about Formula 1 and it will use provided tools to retrieve\n\tinformation from the database to inform its translation of your question\n\tinto an SQL query, execute said query, and return the result in natural\n\tlanguage to you. If you are ready to end the chat, simply enter \"exit\"\n\tto end the chat.\n\n\tNow, please make a selection from the options list above."
+    }
+
+    current_menu  = "options"
 
     cli = Console()
 
-    while True:
-        try:
-            user_input = input("\nYou > ").strip()
-            if not user_input:
-                print("Error: empty input, please try again")
-            if user_input.lower() == "exit":
-                break
-            response = agent.send_message(user_input)
+    print("\nWelcome to the Gemini-assisted Formula 1 World Championships (1950-2024) database server!")
 
-            print()
-            cli.print(Markdown("Gemini > " + response.text))
+    while True:
+        print("\n=========================================================================================\n" 
+              + menu[current_menu])
+        
+        try:
+            user_input = input().strip()
+            if user_input == "1":
+                agent_chat(agent, cli)
+                current_menu = "options"
+            elif user_input == "2":
+                current_menu = "help"
+            elif user_input == "3":
+                break
 
         except Exception as user_input_error:
             print(f"Error: {user_input_error}")
