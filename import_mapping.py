@@ -1,11 +1,11 @@
-"""CSV-to-updated_schema.sql mapping, called by main.insert_data()."""
+"""Load the Formula 1 CSVs into the PostgreSQL schema."""
 import csv
 from pathlib import Path
 
 from psycopg2 import sql
 
 ROOT = Path(__file__).resolve().parent
-# Exact source CSV headers/order, including columns omitted by the ER model.
+# COPY reads columns in CSV order, including fields the final schema omits.
 COLUMNS = {'circuits': ['circuitId',
               'circuitRef',
               'name',
@@ -67,19 +67,22 @@ COLUMNS = {'circuits': ['circuitId',
 
 
 def import_csv_data(connection, data_dir=None):
-    """Import all eight tables atomically after commit_schema(connection).
+    """Import all eight tables in one transaction after the schema is created.
 
     Requires an idle connection with autocommit disabled. Returns an empty
     dictionary if all target row counts match the source CSVs. Rejects
-    incomplete or mismatched imports without changing existing rows.
+    incomplete or mismatched imports without changing existing rows. A fresh
+    import returns the number of rows loaded per table.
     """
     if connection.autocommit or connection.get_transaction_status() != 0:
         raise ValueError("Use an idle connection with autocommit disabled")
     directory = Path(data_dir) if data_dir is not None else ROOT / "f1_data"
     with connection:
         with connection.cursor() as cursor:
+            # Serialize importers so two startups cannot both see empty tables.
             cursor.execute("SELECT pg_advisory_xact_lock(412, 43)")
             cursor.execute("SET LOCAL search_path TO public")
+            # Validate the CSV layout and record the expected row totals.
             source_counts = {}
             for table, header in COLUMNS.items():
                 with (directory / (table + ".csv")).open(newline="", encoding="utf-8-sig") as stream:
@@ -95,7 +98,6 @@ def import_csv_data(connection, data_dir=None):
                         raise ValueError(f"{table}.csv: expected at least one data row")
                     source_counts[table] = count
 
-            # Keep the count check and the load under the same transaction lock.
             target_counts = {}
             for table in COLUMNS:
                 cursor.execute(sql.SQL("SELECT count(*) FROM {}").format(sql.Identifier(table)))
@@ -115,6 +117,8 @@ def import_csv_data(connection, data_dir=None):
                     f"Restore a matching dump or use an empty database. ({mismatches})"
                 )
 
+            # Stage raw fields as text. The SQL mapping casts them and resolves
+            # the foreign keys for pit stops and lap times.
             for table, header in COLUMNS.items():
                 cursor.execute(sql.SQL("CREATE TEMP TABLE {} ({}) ON COMMIT DROP").format(
                     sql.Identifier("stage_" + table),
@@ -125,6 +129,7 @@ def import_csv_data(connection, data_dir=None):
                 with (directory / (table + ".csv")).open(newline="", encoding="utf-8-sig") as stream:
                     cursor.copy_expert(statement.as_string(cursor), stream)
             cursor.execute((ROOT / "sql" / "import_mapping.sql").read_text(encoding="utf-8"))
+            # Verify every table before the connection context commits the load.
             for table, expected in source_counts.items():
                 cursor.execute(sql.SQL("SELECT count(*) FROM {}").format(sql.Identifier(table)))
                 if cursor.fetchone()[0] != expected:
