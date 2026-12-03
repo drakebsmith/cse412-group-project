@@ -70,8 +70,8 @@ def import_csv_data(connection, data_dir=None):
     """Import all eight tables atomically after commit_schema(connection).
 
     Requires an idle connection with autocommit disabled. Returns an empty
-    dictionary if every target table already has data. Rejects a mix of empty
-    and populated tables without changing them.
+    dictionary if all target row counts match the source CSVs. Rejects
+    incomplete or mismatched imports without changing existing rows.
     """
     if connection.autocommit or connection.get_transaction_status() != 0:
         raise ValueError("Use an idle connection with autocommit disabled")
@@ -80,16 +80,6 @@ def import_csv_data(connection, data_dir=None):
         with connection.cursor() as cursor:
             cursor.execute("SELECT pg_advisory_xact_lock(412, 43)")
             cursor.execute("SET LOCAL search_path TO public")
-            populated = []
-            for table in COLUMNS:
-                cursor.execute(sql.SQL("SELECT EXISTS (SELECT 1 FROM {})").format(sql.Identifier(table)))
-                populated.append(cursor.fetchone()[0])
-            if all(populated):
-                print("\nF1 data already loaded. Skipping CSV import.")
-                return {}
-            if any(populated):
-                raise ValueError("Some F1 tables are empty and others contain data. Restore a complete dump or use an empty database.")
-
             source_counts = {}
             for table, header in COLUMNS.items():
                 with (directory / (table + ".csv")).open(newline="", encoding="utf-8-sig") as stream:
@@ -101,7 +91,29 @@ def import_csv_data(connection, data_dir=None):
                         if len(row) != len(header):
                             raise ValueError(f"{table}.csv line {line}: unexpected number of columns")
                         count += 1
+                    if count == 0:
+                        raise ValueError(f"{table}.csv: expected at least one data row")
                     source_counts[table] = count
+
+            # Keep the count check and the load under the same transaction lock.
+            target_counts = {}
+            for table in COLUMNS:
+                cursor.execute(sql.SQL("SELECT count(*) FROM {}").format(sql.Identifier(table)))
+                target_counts[table] = cursor.fetchone()[0]
+
+            if target_counts == source_counts:
+                print("\nF1 data already loaded. Skipping CSV import.")
+                return {}
+            if any(target_counts.values()):
+                mismatches = ", ".join(
+                    f"{table}: found {target_counts[table]}, expected {expected}"
+                    for table, expected in source_counts.items()
+                    if target_counts[table] != expected
+                )
+                raise ValueError(
+                    "F1 table counts differ from the source CSVs. "
+                    f"Restore a matching dump or use an empty database. ({mismatches})"
+                )
 
             for table, header in COLUMNS.items():
                 cursor.execute(sql.SQL("CREATE TEMP TABLE {} ({}) ON COMMIT DROP").format(
