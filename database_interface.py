@@ -3,6 +3,7 @@ import os
 import sys
 import time
 
+# Class for establishing a server connection and populating the database.
 class DatabaseInterface:
 
     # Establishes connection with local PostgreSQL server via handshake, returns connection object 
@@ -19,7 +20,7 @@ class DatabaseInterface:
         
         except Exception as connection_error:
             print(f"Error: connection to PostgreSQL server could not be established due to {connection_error}")
-            sys.exit(1) # Only utilize for errors that should terminate the program!
+            sys.exit(1)
 
     # Closes connection with local PostgreSQL server
     def disconnect_server(self, connection):

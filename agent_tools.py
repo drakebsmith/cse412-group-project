@@ -1,8 +1,12 @@
 import json
 from typing import List, Optional, Dict
 
+# Class for our proprietary tools for Gemini.
 class AgentTools:
+
     def __init__(self, connection):
+        # Instance variable for the connection object so Gemini can utilize the
+        # tools seamlessly. 
         self.connection = connection
 
         # Describes how to reach `year` for each table (None = no year dimension),
