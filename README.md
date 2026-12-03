@@ -19,6 +19,6 @@
 1. *Start virtual environment:* Execute venv\Scripts\activate.bat
 
 2. *Execute program:* python main.py
-        Note: It will take a moment for the program to import all of the .csv data from the Formula 1 dataset into the dbf1 database. On consecutive executions, the program will quickly acknowledge that the data has already been imported and display that rather than a confirmation of what was imported.
+- Note: It will take a moment for the program to import all of the .csv data from the Formula 1 dataset into the dbf1 database. On consecutive executions, the program will quickly acknowledge that the data has already been imported and display that rather than a confirmation of what was imported.
 
 The main menu of the program should now be displayed. Here, you are given three options which are selected by entering their respective list number: begin chatting with Gemini, display the help page for further clarification on how the program works, and exit the program. As an example, enter 1 to start chatting with Gemini and ask “How many drivers were in the first Formula 1 race?”, minus the quotations. Gemini will receive your question and use the tools we created to retrieve information, such as the schema and database coverage, to craft a fitting query and execute it. Then, it will output the result of the query in natural language to you which, in this case, will be the answer of 23 drivers.
